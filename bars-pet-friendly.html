@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mapa bars d'Alcoi pet friendly</title>
+    
+    <!-- Librería MapLibre GL -->
+    <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
+
+        /* Contenedor del Mapa */
+        #map {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background-color: #e0f7fa;
+        }
+
+        /* --- FILTRO AZUL TÉCNICO --- */
+        #map canvas {
+            filter: grayscale(100%) sepia(100%) hue-rotate(160deg) saturate(2.5) brightness(1.1) contrast(0.9);
+        }
+
+        /* --- BOTÓN VER TODOS / VOLVER --- */
+        #fit-btn {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            background: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            font-weight: 700;
+            color: #00b1ea;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 160px;
+            transition: all 0.2s ease;
+            font-family: 'Segoe UI', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        #fit-btn:hover {
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+            transform: translateX(-50%) translateY(-2px);
+            background-color: #fcfcfc;
+        }
+
+        #fit-btn:active {
+            transform: translateX(-50%) scale(0.98);
+        }
+
+        /* --- POPUPS DETALLADOS (Mobile Friendly) --- */
+        .maplibregl-popup {
+            max-width: 320px !important;
+            z-index: 2000;
+        }
+
+        @media (max-width: 360px) {
+            .maplibregl-popup {
+                max-width: 90vw !important;
+            }
+        }
+
+        .maplibregl-popup-content {
+            border-radius: 12px;
+            padding: 0;
+            box-shadow: 0 4px 25px rgba(0,0,0,0.25);
+            font-size: 13px;
+            color: #333;
+            border: none;
+            border-left: 5px solid #00b1ea; 
+            overflow: hidden;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        /* Estilo específico para el POPUP DE HOVER (Pequeño) */
+        .hover-popup .maplibregl-popup-content {
+            border-left: none !important; /* Quitar borde azul del hover */
+            padding: 5px 10px !important;
+            border-radius: 6px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            background: rgba(255, 255, 255, 0.95);
+            pointer-events: none; /* Para que no interfiera con el clic */
+        }
+        
+        .hover-popup .maplibregl-popup-tip {
+            border-top-color: rgba(255, 255, 255, 0.95);
+        }
+
+        .maplibregl-popup-close-button {
+            font-size: 24px;
+            padding: 8px 12px;
+            color: #999;
+            font-weight: bold;
+            z-index: 10;
+            line-height: 0.6;
+            background-color: transparent;
+            border: none;
+            outline: none;
+        }
+        .maplibregl-popup-close-button:hover {
+            color: #333;
+            background-color: rgba(0,0,0,0.05);
+        }
+
+        .popup-header {
+            background-color: #f9fbfd;
+            padding: 12px 15px;
+            border-bottom: 1px solid #eef2f5;
+        }
+
+        .popup-title {
+            font-weight: 800;
+            font-size: 15px;
+            color: #1a1a1a;
+            margin: 0;
+            padding-right: 25px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            line-height: 1.3;
+        }
+
+        .popup-body {
+            padding: 12px 15px;
+        }
+
+        .popup-row {
+            margin-bottom: 6px;
+            display: flex;
+            align-items: baseline;
+            line-height: 1.4;
+        }
+
+        .popup-label {
+            font-weight: 700;
+            color: #555;
+            min-width: 95px;
+            flex-shrink: 0;
+            font-size: 0.95em;
+        }
+
+        .popup-value {
+            color: #666;
+            flex-grow: 1;
+        }
+
+        .popup-value.highlight {
+            color: #00b1ea;
+            font-weight: 700;
+        }
+
+        /* --- BOTÓN DE TELÉFONO SUTIL --- */
+        a.phone-btn {
+            display: inline-block;
+            background-color: rgba(0, 177, 234, 0.08);
+            color: #00b1ea;
+            border: 1px solid rgba(0, 177, 234, 0.3);
+            text-decoration: none;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 6px;
+            text-align: center;
+            margin-top: 4px;
+            transition: all 0.2s ease;
+            font-size: 13px;
+        }
+        
+        a.phone-btn:hover {
+            background-color: #00b1ea;
+            color: white;
+            border-color: #00b1ea;
+            box-shadow: 0 2px 5px rgba(0,177,234, 0.3);
+        }
+
+        .popup-divider {
+            height: 1px;
+            background-color: #eee;
+            margin: 10px 0;
+        }
+
+        /* --- LEYENDA --- */
+        #legend {
+            position: absolute;
+            top: 10px;
+            right: 10px; 
+            top: 10px; 
+            background: rgba(255, 255, 255, 0.95);
+            padding: 10px 14px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 10;
+            font-size: 12px;
+            backdrop-filter: blur(2px);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        .legend-item:last-child { margin-bottom: 0; }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+
+        .legend-dot.inside { background-color: #00b1ea; }
+        .legend-dot.terrace { background-color: transparent; border: 2px solid #00b1ea; width: 8px; height: 8px; }
+        .legend-dot.none { background-color: #333; }
+
+        @media (max-width: 600px) {
+            #legend {
+                top: auto;
+                bottom: 30px;
+                right: 50%;
+                transform: translateX(50%);
+                left: auto;
+                display: flex;
+                justify-content: center;
+                gap: 15px;
+                width: auto;
+                min-width: 280px;
+                text-align: center;
+                white-space: nowrap;
+            }
+            .legend-item {
+                flex-direction: row;
+                margin-bottom: 0;
+            }
+            .legend-dot { margin-right: 5px; }
+            span { font-size: 11px; font-weight: 500; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <!-- Botón para ver todos los puntos (Texto en valencià) -->
+    <button id="fit-btn">Veure tot el mapa</button>
+
+    <div id="legend">
+        <div class="legend-item">
+            <div class="legend-dot inside"></div>
+            <span>Gossos dins</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot terrace"></div>
+            <span>Sols terrassa</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot none"></div>
+            <span>No n'admeten</span>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. DATOS ---
+        const csvRaw = `Nom,Direcció,Teléfono,Telèfon,Coordenades (Aprox.),Servici addicional 1,Servici addicional 2,Obert diumenges,Tancat dilluns,Gossos en terrassa,Gossos en interior (lligats/ avisar prèviament)
+Alameda Bistró,"Av. L'Alameda, 72",966 33 77 42,65,"38.7027937, -0.4761488",Terrassa,,,,Sí,
+MQ Pizza,"C/ Santa Rosa, 42",966 33 85 95,43,"38.6943456, -0.4848165",Take Away,,Sí,,,
+Arrels,"C/ Agres, 6",965 03 08 12,50,"38.6967419, -0.4822421",Take Away,,Sí,Sí,,
+Brasil,"Av. Juan Gil-Albert, 3",965 52 54 55,72,"38.7050975, -0.4738924",Terrassa,,,,Sí,Sí
+Bruno Caruso,"C/ Vistabella, 11",966 52 68 31,120,"38.6971481,-0.4826781",Take Away,,Sí,,,Sí
+Burger King,"C/ València, 18",-,81,"38.7117381, -0.4659154",Take Away,,Sí,,,
+Josmar,"C/ Lluis Braille, 19",965 33 25 45,45,"38.697829, -0.4863999",,,,,,Sí
+Casa Juliet,"C/ Anselm Aracil, 21",965 33 10.07,40,"38.7013897, -0.4786249",,,,,,
+Bar Cerveceria Quico,"C/ Santa Rosa, 28",722 603 501,90,"38.6957894, -0.4844208",Terrassa,,,,Sí,Sí
+El Polígono II,"Pol. Cotes Baixes, C/ B, 1-C",96 652 16 00,150,"38.7110539, -0.4631613",Terrassa,,,,Sí,
+Jardin Rosa,"Pl. Miguel Hernández, 1",966 52 18 48,100,"38.6963293, -0.4840006",Take Away,,Sí,,,
+Els Ponts,"C/ Mestre Espí, 17",966 33 57 84,59,"38.6980717, -0.4833433",,,,,,
+Fashion Café,"Av. València, 21",604 859 520,99,"38.7138704, -0.4650465",Terrassa,,Sí,,Sí,
+La Taberneta,"C/ La Llibertat, 38",966 23 85 58,80,"38.6935047, -0.4867801",Terrassa,,,,Sí,Sí
+Taberna El Jamoncito,"C/ Terrassa, 2",623 179 995,35,"38.7084103, -0.4685467",Terrassa,,Sí,,Sí,Sí
+Rest. Pizzeria Pasta Mania,"C/ Maestro Espí, 13",966 52 09 51,160,"38.6979904, -0.4826915",Take Away,,Sí,,Sí,Sí
+La Gran Muralla,"C/ Poeta Joan Valls, 2",965 52 06 87,90,"38.7029984, -0.4776138",Take Away,,Sí,,,
+Foster's Hollywood,"C/ Els Alcamora, 44",966 01 07 72,204,"38.697606, -0.480447",Take Away,,Sí,,,
+Bar Nou Tonell,"Pl. Alcalde Evaristo Botella, 6",965 33 31 55,61,"38.6949663, -0.4848236",Terrassa,,,,Sí,
+Nang-Yang Wok,"C/ Vistabella, 3",966 52 00 09,100,"38.6976686, -0.4821434",Take Away,,,,,
+Nou Mosset,"C/ Xixona, 1",965 33 53 77,30,"38.6961933, -0.4847149",Terrassa,,Sí,,Sí,
+Bar Soc Alcoia,"C/ Isabel II, 13",966 33 63 67,33,"38.6939982, -0.4820541",Terrassa,,Sí,Sí,Sí,
+Taberna Asturiana,"C/ Ibi, 41",965 33 25 41,50,"38.6975863, -0.4866666",,,Sí,,,Sí
+Cafetería Tapería Zoe,"C/ Na Saurina d'Entença, 68",624 290 045,50,"38.703206, -0.477981",Terrassa,,,,Sí,Sí
+Bar Bahía,"C/ Santa Rosa, 12",96 652 04 81,78,"38.697663, -0.4841703",Terrassa,,,,Sí,
+Bar Bahía 2,"C/ Carmen Vidal, 4",965 33 82 80,150,"38.7082277, -0.4730115",Terrassa,,Sí,,Sí,Sí
+Bar Crespo,"C/ La Miraculosa, 18",965 33 23 11,40,"38.6981473, -0.4870585",Terrassa,,,,Sí,Sí
+Bar Deportivo,"C/ Oliver, 36",677 687 346,40,"38.6930618, -0.4861562",Terrassa,,,,Sí,Sí
+Cervecería El Cantò,"C/ Ferran el Católic, 30",966 52 36 83,80,"38.7090312, -0.4635708",Terrassa,,,,Sí,
+Bistro La Maja,"C/ Serrella, 3",666 25 56 62,60,"38.6894754, -0.4946278",Terrassa,,Sí,Sí,Sí,
+Bar El Pontet,"C/ Assegador, 40",965 33 51 07,70,"38.688353, -0.4928453",Terrassa,,,Sí,Sí,Sí
+Tasca Ca Pio,"Av. Hispanitat, 29",650 136 908,48,"38.7075306, -0.4678451",Terrassa,,Sí,,Sí,
+Akitsu Shima,"Passeig Ovidi Montllor, 2",965 12 35 34,50,"38.6984578, -0.4688622",Take Away,,Sí,,,
+D'Ana,"Plaça Pintor Gisbert, 9",966 54 02 79,50,"38.6960689, -0.4765603",Take Away,Terrassa,,,Sí,
+Ecuador,"P. Ovidi Monllor, 8",965 96 67 21,30,"38.6982131, -0.4686317",Terrassa,,Sí,Sí,Sí,
+El Templete,"C/ Sant Nicolau, 4",965 51 66 11,39,"38.69697, -0.4748551",Terrassa,,Sí,Sí,Sí,
+Font dels Patos,"Pda. Barxell, 23",966 52 55 54,119,"38.6953834, -0.5284696",Terrassa,,Sí,,Sí,
+L'Amagatall de Tota,"C/ El Terrer, 6",865 555 748,45,"38.6979086, -0.4773234",,,Sí,,,
+L'Autentic,"C/ Sant Llorenç, 1",965 54 54 12,60,"38.6974487, -0.4733606",Terrassa,,,,,
+La Gruta,"C/ Sant Nicolau, 19",966 651 510,60,"38.6967894, -0.4721922",,,Sí,Sí,,
+La Safranera,"Pda. Llacunes, 89",639 676 822,57,"38.6738916, -0.5502676",Terrassa,,Sí,,Sí,
+Lolo,Ctra. Alcoy-Benilloba,965 54 73 73,120,"38.6881615, -0.459883",,,Sí,Sí,,Sí
+Masía La Mota,Ctra. Font Roja km 5,666 255 662,50,"38.6739444, -0.5081499",,,,,,
+Nuevo Poligono,"Crta. Font Roja, 16",965 54 31 22,140,"38.6836585, -0.472147",,,,,,
+Sant Francesc 52,"C/ Sant Francesc, 52",965 54 85 01,49,"38.6957928, -0.4741488",Take Away,,Sí,,,Sí
+Savoy,"C/ Casablanca, 8",965 54 72 72,250,"38.697037, -0.471792",Terrassa,,Sí,Sí,,
+Venta S. Jordi,"Ctra. N-340, Km 790",965 54 73 19,80,"38.6744239, -0.4584609",Terrassa,,Sí,,Sí,
+Bar Buykafé,"Av. Pais Valencià, 51",965 54 98 61,50,"38.6954691, -0.4779795",Terrassa,,,,Sí,Sí
+Bar Casa Miguel,"Plaçeta Creu Roja, 9",965 54 21 75,48,"38.6954919, -0.4741637",Terrassa,,,,Sí,Sí
+El Callejón de Cano,"C/ S. Joan de Ribera, 2",965 54 50 67,50,"38.6971853, -0.4679693",,,,,,
+Bar Els Arcs,"Plaça de Dins, 8",620 572 404,30,"38.6977111, -0.4738717",Terrassa,,Sí,,Sí,Sí
+Bar Don Nicolás,"C/ Sant Nicolau, 4",965 51 66 11,39,"38.6973353, -0.4732438",Take Away,,Sí,Sí,,Sí
+Bar Ideal,"Plaça Espanya, 23",965 54 20 76,50,"38.6974571, -0.4729858",Terrassa,,Sí,,Sí,Sí
+Bar La Bellota,"C/ Sant Llorenç, 3",966 17 07 19,55,"38.6974535, -0.4736121",Terrassa,Take Away,,,Sí,
+El Campanar Bistro,"C/ Sant Nicolau, 19",674 986 539,60,"38.6983554, -0.4730189",Terrassa,,Sí,Sí,Sí,
+El Celler de Joan,"C/ Sant Doménec, 6",965 54 54 04,150,"38.6948544, -0.474808",,,Sí,Sí,,
+Bar La Chala,"C/ Sant Joan, 1",658 612 627,46,"38.6977436, -0.474022",Terrassa,,Sí,Sí,Sí,Sí
+Bar La Pericana,"C/ Joan Cantó, 6",965 99 63 20,34,"38.6953615, -0.4767963",Terrassa,,Sí,Sí,Sí,Sí
+Michael Rodriguez,"C/ Sant Francesc, 26",966 54 03 70,30,"38.696583, -0.4742503",,,Sí,Sí,,
+Bar La Tareta,"C/ Santa Rita, 22",615 110 228,40,"38.6966787, -0.4741001",Terrassa,,Sí,Sí,Sí,Sí
+Bar Carlos y Rosa,"Av. Pais Valencià, 41",965 54 88 94,80,"38.6957145, -0.4777392",,,Sí,,,
+Bar Nou Manila,"C/ Capella Belloch, 3",965 54 61 73,40,"38.6966067, -0.4772375",,,,,,
+Bar Victor,"C/ Santa Rita, 5",620 445 575,45,"38.6965629, -0.4737597",Terrassa,,,Sí,Sí,`;
+
+        // --- 2. PARSEADOR CSV ---
+        function csvToGeoJSON(csvText) {
+            const lines = csvText.split('\n');
+            const features = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+                const row = [];
+                let current = '';
+                let inQuotes = false;
+                for (let char of line) {
+                    if (char === '"') { inQuotes = !inQuotes; }
+                    else if (char === ',' && !inQuotes) { row.push(current.trim()); current = ''; }
+                    else { current += char; }
+                }
+                row.push(current.trim());
+
+                if (row.length < 5) continue;
+                const coordsRaw = row[4].replace(/"/g, '');
+                if (!coordsRaw.includes(',')) continue;
+                const [lat, lng] = coordsRaw.split(',').map(n => parseFloat(n));
+                if (isNaN(lat) || isNaN(lng)) continue;
+
+                const pInterior = row[10] ? row[10].toLowerCase() : '';
+                const pTerraza = row[9] ? row[9].toLowerCase() : '';
+                let type = 'none';
+                if (pInterior.includes('sí')) type = 'inside';
+                else if (pTerraza.includes('sí')) type = 'terrace';
+
+                features.push({
+                    type: 'Feature',
+                    geometry: { type: 'Point', coordinates: [lng, lat] },
+                    properties: {
+                        nombre: row[0],
+                        direccion: row[1].replace(/"/g, ''),
+                        telefono: row[2],
+                        plazas: row[3],
+                        servicioAd1: row[5],
+                        servicioAd2: row[6],
+                        domingo: row[7],
+                        lunes: row[8],
+                        pInterior: pInterior.includes('sí'),
+                        pTerraza: pTerraza.includes('sí'),
+                        type: type
+                    }
+                });
+            }
+            return { type: 'FeatureCollection', features: features };
+        }
+
+        const geojsonData = csvToGeoJSON(csvRaw);
+
+        // --- 3. MAPA Y LÓGICA DE NAVEGACIÓN ---
+        const apiKey = 'iDTQZVhITfzwL0fI4pCY';
+        
+        const initialCenter = [-0.4745, 38.7000];
+        const initialZoom = window.innerWidth < 768 ? 13.5 : 14;
+
+        const map = new maplibregl.Map({
+            container: 'map',
+            style: `https://api.maptiler.com/maps/streets/style.json?key=${apiKey}`,
+            center: initialCenter,
+            zoom: initialZoom,
+            attributionControl: false
+        });
+
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
+
+        // Variable para controlar el popup activo (Clic)
+        let currentPopup = null;
+
+        // NUEVO: Popup para Hover (tooltip)
+        const hoverPopup = new maplibregl.Popup({
+            closeButton: false,
+            closeOnClick: false,
+            offset: 15,
+            className: 'hover-popup' // Estilo específico definido en CSS
+        });
+
+        map.on('load', () => {
+            map.addSource('bares', { type: 'geojson', data: geojsonData });
+
+            // CÍRCULOS (Estilo)
+            map.addLayer({
+                id: 'bares-circles',
+                type: 'circle',
+                source: 'bares',
+                paint: {
+                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 
+                        12, 4,
+                        15, 7
+                    ],
+                    'circle-color': [
+                        'match', ['get', 'type'],
+                        'inside', '#00b1ea',
+                        'terrace', '#ffffff',
+                        'none', '#333333', '#333333'
+                    ],
+                    'circle-stroke-color': '#00b1ea',
+                    'circle-stroke-width': [
+                        'match', ['get', 'type'],
+                        'terrace', 2.5,
+                        'inside', 1, 
+                        0
+                    ]
+                }
+            });
+
+            // HITBOX (Área de Click)
+            map.addLayer({
+                id: 'bares-hitbox',
+                type: 'circle',
+                source: 'bares',
+                paint: {
+                    'circle-radius': 25,
+                    'circle-color': 'transparent',
+                    'circle-stroke-width': 0
+                }
+            });
+
+            // --- LÓGICA BOTÓN "VER MAPA COMPLETO" / "VOLVER" ---
+            const fitBtn = document.getElementById('fit-btn');
+            
+            fitBtn.addEventListener('click', () => {
+                if (fitBtn.textContent.includes('Veure tot el mapa')) {
+                    const bounds = new maplibregl.LngLatBounds();
+                    geojsonData.features.forEach(feature => {
+                        bounds.extend(feature.geometry.coordinates);
+                    });
+
+                    map.fitBounds(bounds, { padding: 50, maxZoom: 16 });
+                    fitBtn.textContent = 'Tornar al zoom inicial';
+                } else {
+                    map.easeTo({
+                        center: initialCenter,
+                        zoom: initialZoom,
+                        duration: 1200
+                    });
+                    fitBtn.textContent = 'Veure tot el mapa';
+                }
+            });
+
+            // --- 4. INTERACCIÓN HOVER (NUEVO) ---
+            map.on('mouseenter', 'bares-hitbox', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+
+                // Si hay un popup principal abierto, quizás no queramos mostrar el tooltip,
+                // o sí. De momento lo mostramos porque ayuda a identificar otros puntos.
+                if (!e.features.length) return;
+
+                const feature = e.features[0];
+                const coords = feature.geometry.coordinates.slice();
+                const name = feature.properties.nombre;
+
+                // Normalizar
+                while (Math.abs(e.lngLat.lng - coords[0]) > 180) {
+                    coords[0] += e.lngLat.lng > coords[0] ? 360 : -360;
+                }
+
+                hoverPopup.setLngLat(coords)
+                    .setHTML(`<div style="font-weight:700; font-size:12px; color:#333;">${name}</div>`)
+                    .addTo(map);
+            });
+
+            map.on('mouseleave', 'bares-hitbox', () => {
+                map.getCanvas().style.cursor = '';
+                hoverPopup.remove();
+            });
+
+            // --- 5. INTERACCIÓN CLICK (EXISTENTE) ---
+            map.on('click', 'bares-hitbox', (e) => {
+                // Al hacer clic, quitamos el popup de hover para que no moleste
+                hoverPopup.remove();
+
+                if (!e.features.length) return;
+
+                if (currentPopup) {
+                    currentPopup.options.doNotZoomOut = true;
+                    currentPopup.remove();
+                }
+
+                const props = e.features[0].properties;
+                const coords = e.features[0].geometry.coordinates.slice();
+
+                while (Math.abs(e.lngLat.lng - coords[0]) > 180) {
+                    coords[0] += e.lngLat.lng > coords[0] ? 360 : -360;
+                }
+
+                const offsetY = -window.innerHeight / 4;
+
+                map.flyTo({ 
+                    center: coords, 
+                    zoom: 17, 
+                    speed: 1.5, 
+                    curve: 1,
+                    offset: [0, offsetY]
+                });
+
+                // Contenido Popup
+                const serviciosRaw = [props.servicioAd1, props.servicioAd2].filter(s => s && s !== 'undefined');
+                const servicios = serviciosRaw.join(' | ');
+
+                const telRaw = props.telefono && props.telefono !== '-' ? props.telefono : 'No disponible';
+                const telClean = telRaw.replace(/\D/g, '');
+                
+                const btnLlamar = telRaw !== 'No disponible' 
+                    ? `<a href="tel:${telClean}" class="phone-btn">📞 ${telRaw}</a>` 
+                    : '';
+
+                const pInteriorTxt = props.pInterior ? 'SÍ' : 'NO';
+                const pTerrazaTxt = props.pTerraza ? 'SÍ' : 'NO';
+                
+                const domingoTxt = props.domingo && props.domingo.includes('Sí') ? 'Obert' : 'Consultar';
+                const lunesTxt = props.lunes && props.lunes.includes('Sí') ? 'Tancat' : 'Obert';
+
+                const htmlContent = `
+                    <div class="popup-header">
+                        <h3 class="popup-title">${props.nombre}</h3>
+                    </div>
+                    <div class="popup-body">
+                        <div class="popup-row">
+                            <span class="popup-label">Adreça:</span>
+                            <span class="popup-value" style="font-size:0.95em">${props.direccion}</span>
+                        </div>
+                        
+                        <div class="popup-divider"></div>
+
+                        <div class="popup-row">
+                            <span class="popup-label">Gossos dins:</span>
+                            <span class="popup-value ${props.pInterior ? 'highlight' : ''}">${pInteriorTxt}</span>
+                        </div>
+                        <div class="popup-row">
+                            <span class="popup-label">A la terrassa:</span>
+                            <span class="popup-value ${props.pTerraza ? 'highlight' : ''}">${pTerrazaTxt}</span>
+                        </div>
+                        <div class="popup-row">
+                            <span class="popup-label">Places:</span>
+                            <span class="popup-value">${props.plazas || '-'}</span>
+                        </div>
+
+                        <div class="popup-divider"></div>
+
+                        <div class="popup-row">
+                            <span class="popup-label">Diumenge:</span>
+                            <span class="popup-value">${domingoTxt}</span>
+                        </div>
+                        <div class="popup-row">
+                            <span class="popup-label">Dilluns:</span>
+                            <span class="popup-value">${lunesTxt}</span>
+                        </div>
+                        ${servicios ? `
+                        <div class="popup-row" style="margin-top:8px; color:#555;">
+                            <span class="popup-label">Més info:</span>
+                            <span class="popup-value" style="font-style:italic; font-size:0.9em">${servicios}</span>
+                        </div>` : ''}
+
+                        ${btnLlamar ? `<div style="text-align:center; margin-top:12px;">${btnLlamar}</div>` : ''}
+                    </div>
+                `;
+
+                const popup = new maplibregl.Popup({ 
+                    offset: 15, 
+                    closeButton: true, 
+                    closeOnClick: true,
+                    maxWidth: '320px',
+                    anchor: 'top'
+                })
+                .setLngLat(coords)
+                .setHTML(htmlContent)
+                .addTo(map);
+
+                currentPopup = popup;
+
+                popup.on('close', () => {
+                    if (!popup.options.doNotZoomOut) {
+                        map.easeTo({ 
+                            center: initialCenter,
+                            zoom: initialZoom,
+                            duration: 1200,
+                            padding: 0
+                        });
+                        fitBtn.textContent = 'Veure tot el mapa';
+                    }
+                    if (currentPopup === popup) currentPopup = null;
+                });
+            });
+
+            map.on('mouseenter', 'bares-hitbox', () => map.getCanvas().style.cursor = 'pointer');
+            map.on('mouseleave', 'bares-hitbox', () => map.getCanvas().style.cursor = '');
+        });
+    </script>
+</body>
+</html>
